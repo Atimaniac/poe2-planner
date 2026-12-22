@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 Planner: ile DPS daje każdy mod</title>
+<meta name="description" content="Darmowy planner buildów do Path of Exile 2 na Windows. Pokazuje, ile DPS daje każdy modyfikator i węzeł drzewka. Liczy silnikiem Path of Building 2.">
+<meta name="theme-color" content="#12100e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PoE2 Planner">
+<meta property="og:description" content="Zobacz, ile DPS daje każdy mod na Twoich przedmiotach. Darmowy planner do Path of Exile 2.">
+<meta property="og:url" content="https://atimaniac.github.io/poe2-planner/">
+<meta property="og:image" content="https://atimaniac.github.io/poe2-planner/ekwipunek.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2312100e'/%3E%3Cpath d='M16 4l8 12-8 12-8-12z' fill='none' stroke='%23d8b168' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Cinzel;src:url(Cinzel.ttf);font-weight:400 900;font-display:swap}
+:root{--bg:#12100e;--card:#1d1916;--line:#3a3128;--gold:#d8b168;--title:#ecd6a6;--text:#efe6d6;--muted:#b5a994;--up:#8cc8ff;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif}
+.w{max-width:1120px;margin:0 auto;padding:0 24px}
+h1,h2{font-family:Cinzel,Georgia,serif;font-weight:500;color:var(--title);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2.2rem,5.6vw,4rem)}
+h2{font-size:clamp(1.5rem,3vw,2.1rem);margin-bottom:16px}
+h3{font-size:1.05rem;margin:0 0 4px;color:var(--text)}
+p{margin:0 0 14px;max-width:64ch}
+a{color:var(--gold);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--title);outline-offset:3px;border-radius:3px}
+code{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:.88em;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center;padding:18px 0}
+nav b{font:500 1.25rem Cinzel,Georgia,serif;color:var(--title);margin-right:auto}
+nav a{color:var(--muted);text-decoration:none}nav a:hover{color:var(--title)}
+header{padding:56px 0 0}
+.lead{font-size:1.2rem;color:var(--muted);margin:20px 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:12px}
+.btn{background:var(--gold);color:#1c1408;font-weight:600;text-decoration:none;padding:13px 24px;border-radius:5px}
+.btn:hover{background:var(--title)}
+.small{font-size:.92rem;color:var(--muted)}
+figure{margin:44px 0 0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figcaption{margin-top:10px}
+section{padding:80px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:56px;align-items:start}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:400;text-align:left;color:var(--muted);font-size:.9rem;padding:0 12px 8px 0}
+td{padding:11px 12px 11px 0;border-top:1px solid var(--line);vertical-align:middle}
+td:nth-child(2){color:var(--up);font-weight:600;white-space:nowrap}
+td:last-child{width:34%;padding-right:0}
+td i{display:block;height:9px;background:var(--up);border-radius:2px}
+.zero td:nth-child(2){color:var(--muted);font-weight:400}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:30px 48px;margin:0}
+dt{font-weight:600;border-top:1px solid var(--gold);padding-top:14px}
+dd{margin:4px 0 0;color:var(--muted)}
+ol{margin:0;padding-left:1.3em}li{margin-bottom:12px;padding-left:6px}li::marker{color:var(--gold)}
+ul{margin:0;padding-left:1.2em}
+.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
+footer{margin-top:88px;border-top:1px solid var(--line);padding:26px 0 44px}
+@media(max-width:800px){nav b{flex-basis:100%}.two,.half{grid-template-columns:minmax(0,1fr);gap:36px}header{padding-top:28px}section{padding-top:60px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="w">
+<nav aria-label="Główna"><b>PoE2 Planner</b><a href="#mody">Mody</a><a href="#funkcje">Funkcje</a><a href="#instalacja">Instalacja</a><a href="https://github.com/Atimaniac/poe2-planner">GitHub</a></nav>
+<main>
+<header>
+<h1>Zobacz, ile DPS daje każdy mod</h1>
+<p class="lead">Darmowy planner buildów do Path of Exile 2. Wczytujesz postać, zmieniasz przedmiot albo węzeł drzewka i od razu widzisz różnicę w obrażeniach.</p>
+<div class="cta"><a class="btn" href="https://github.com/Atimaniac/poe2-planner/releases/latest/download/PoE2-Planner-Windows.zip">Pobierz na Windows</a><a href="https://github.com/Atimaniac/poe2-planner">Kod źródłowy</a></div>
+<p class="small">Wersja 0.1, prototyp. Wymaga Windows 10 lub 11 i zainstalowanego Path of Building 2.</p>
+<figure><img src="ekwipunek.jpg" width="1372" height="885" alt="Okno plannera: przedmioty ułożone wokół postaci, 10 445 DPS umiejętności Fireball i lista wpływu modyfikatorów"><figcaption class="small">Przykładowa postać po zmianie różdżki: DPS wzrósł o 27,8%.</figcaption></figure>
+</header>
+
+<section id="mody" class="two">
+<div>
+<h2>Które mody naprawdę pracują</h2>
+<p>Planner liczy postać z modem i bez niego. Różnica to jego udział w DPS wybranej umiejętności.</p>
+<p>W tabeli są mody przykładowej postaci z umiejętnością Fireball. Gdy wybierzesz inną umiejętność, wszystkie liczby policzą się od nowa.</p>
+</div>
+<table>
+<thead><tr><th scope="col">Modyfikator</th><th scope="col">DPS</th><th scope="col"><span hidden>Wykres</span></th></tr></thead>
+<tbody>
+<tr><td>+4 to Level of all Fire Spell Skills</td><td>+68,3%</td><td><i style="width:100%"></i></td></tr>
+<tr><td>+2 to Level of all Spell Skills</td><td>+29,6%</td><td><i style="width:43.3%"></i></td></tr>
+<tr><td>78% increased Spell Damage</td><td>+20,7%</td><td><i style="width:30.3%"></i></td></tr>
+<tr><td>18% increased Cast Speed</td><td>+7,6%</td><td><i style="width:11.1%"></i></td></tr>
+<tr><td>28% increased Critical Hit Chance</td><td>+4,1%</td><td><i style="width:6%"></i></td></tr>
+<tr class="zero"><td>24% increased Cold Damage</td><td>brak</td><td></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="funkcje">
+<h2>Co jeszcze potrafi</h2>
+<dl>
+<div><dt>Porównanie przedmiotu z gry</dt><dd>Ctrl+C na przedmiocie w grze, Ctrl+V w plannerze. Widzisz zmianę DPS, życia, Energy Shield i EHP, zanim cokolwiek kupisz.</dd></div>
+<div><dt>Ekwipunek jak w grze</dt><dd>Przedmioty wokół postaci, dwa zestawy broni, flaszki, charmy i klejnoty. Po najechaniu pojawia się dymek z kolorami i wymaganiami.</dd></div>
+<div><dt>Drzewko i ascendencje</dt><dd>Dane i grafiki z oficjalnego eksportu GGG. Każdy węzeł pokazuje swój wpływ, także razem z dojściem.</dd></div>
+<div><dt>Najlepsze węzły w pobliżu</dt><dd>Ranking notable do 7 punktów od Twojej ścieżki, ułożony według zysku DPS na punkt.</dd></div>
+<div><dt>Import bez przepisywania</dt><dd>Lista buildów zapisanych w Path of Building 2, kod albo link, np. z poe.ninja, pobb.in i Maxroll.</dd></div>
+<div><dt>Powrót do PoB2</dt><dd>Zmieniony build kopiujesz jako kod i wklejasz z powrotem w Path of Building 2.</dd></div>
+</dl>
+</section>
+
+<section id="instalacja" class="half">
+<div>
+<h2>Instalacja</h2>
+<ol>
+<li>Zainstaluj <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases">Path of Building 2</a> i uruchom go raz. Planner używa jego silnika do obliczeń.</li>
+<li><a href="https://github.com/Atimaniac/poe2-planner/releases/latest/download/PoE2-Planner-Windows.zip">Pobierz planner</a> i rozpakuj plik zip.</li>
+<li>Uruchom <code>PoE2 Planner.exe</code>. Za pierwszym razem pobierze drzewko i grafiki, około 13 MB.</li>
+</ol>
+<p class="small">Program nie jest podpisany cyfrowo, więc Windows może pokazać ostrzeżenie. Plik buduje GitHub Actions z publicznego kodu, a suma SHA-256 jest przy <a href="https://github.com/Atimaniac/poe2-planner/releases/latest">wydaniu</a>.</p>
+</div>
+<div>
+<h2>Import postaci</h2>
+<ol>
+<li>W Path of Building 2 otwórz Import/Export Build, zaloguj się i pobierz postać.</li>
+<li>Zapisz build skrótem Ctrl+S.</li>
+<li>W plannerze kliknij „Importuj postać” i wybierz build z listy.</li>
+</ol>
+<p class="small">Gdy zapiszesz ten build w PoB2 ponownie, planner zaproponuje wczytanie nowej wersji.</p>
+</div>
+</section>
+
+<section class="half">
+<div>
+<h2>Nie dotyka gry</h2>
+<ul>
+<li>Nie czyta pamięci ani plików gry i niczego w niej nie automatyzuje.</li>
+<li>Pliki Path of Building 2 tylko czyta, więc nie zmieni Twoich buildów.</li>
+<li>Nie zbiera danych. Łączy się z GitHubem po drzewko i ze stroną, z której importujesz link.</li>
+</ul>
+</div>
+<div>
+<h2>Czego jeszcze nie ma</h2>
+<ul>
+<li>Zmiany gemów i supportów z podglądem DPS.</li>
+<li>Obrazków przedmiotów. Zamiast nich są sylwetki.</li>
+<li>Angielskiego interfejsu. Nazwy modów i umiejętności są po angielsku, jak w grze.</li>
+</ul>
+<p style="margin-top:14px">Coś nie działa? <a href="https://github.com/Atimaniac/poe2-planner/issues">Zgłoś to na GitHubie</a>.</p>
+</div>
+</section>
+</main>
+<footer class="small">
+<p>This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
+<p>Obliczenia: <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2">Path of Building 2</a> (MIT). Czcionka: Cinzel (<a href="Cinzel-OFL.txt">OFL</a>).</p>
+</footer>
+</div>
+</body>
+</html>

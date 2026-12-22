@@ -1,0 +1,43 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Paczka
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory paczka | Out-Null
+          Copy-Item target/release/poe2-planner.exe "paczka/PoE2 Planner.exe"
+          Copy-Item README.md, assets/PoB-LICENSE.md, assets/Cinzel-OFL.txt paczka
+          Compress-Archive paczka/* PoE2-Planner-Windows.zip
+          (Get-FileHash PoE2-Planner-Windows.zip -Algorithm SHA256).Hash.ToLower() + "  PoE2-Planner-Windows.zip" | Out-File PoE2-Planner-Windows.zip.sha256 -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoE2-Planner-Windows
+          path: PoE2-Planner-Windows.zip*
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PoE2-Planner-Windows
+      - run: gh release create "$GITHUB_REF_NAME" PoE2-Planner-Windows.zip PoE2-Planner-Windows.zip.sha256 --title "PoE2 Planner ${GITHUB_REF_NAME#v}" --notes-file docs/wydanie.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
