@@ -11,6 +11,8 @@ mod worker;
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--test") { test(&args[2], args.get(3)); return Ok(()) }
+    // Sprawdzenie szukania drogi: poe2-planner --route <folder PoB2> <punkty> <do przeniesienia> [plik z kodem]
+    if args.get(1).map(String::as_str) == Some("--route") { route(&args[2], &args[3], &args[4], args.get(5)); return Ok(()) }
     // Sprawdzenie importu z linku: poe2-planner --link <adres> [plik na XML]
     if args.get(1).map(String::as_str) == Some("--link") {
         match import::download(&args[2]).and_then(|c| if c.starts_with('<') { Ok(c) } else { engine::decode_code(&c) }) { Ok(x) => { println!("pobrano, {} znaków XML", x.len()); if let Some(f) = args.get(3) { std::fs::write(f, x).expect("zapis") } } Err(e) => println!("błąd: {e:#}") }
@@ -23,6 +25,34 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native("PoE2 Planner", o, Box::new(|cc| Ok(Box::new(ui::App::new(cc)))))
+}
+
+/// Sprawdzenie szukania drogi bez okna. ROUTE_WIDTH: ile dróg trzymać naraz, ROUTE_FREE: bez pilnowania życia i EHP.
+fn route(dir: &str, points: &str, refund: &str, code: Option<&String>) {
+    let code = code.map(|f| std::fs::read_to_string(f).expect("plik z kodem")).unwrap_or_else(|| include_str!("../assets/sample.txt").into());
+    let p = engine::Pob::start(std::path::Path::new(dir)).expect("start silnika");
+    let xml = if code.trim_start().starts_with('<') { code } else { engine::decode_code(&code).expect("kod") };
+    let s: worker::Snapshot = serde_json::from_str(&p.call("load", xml).expect("wczytanie")).expect("odpowiedź");
+    let n = |x: &str| x.parse::<i64>().expect("liczba");
+    let keep = std::env::var_os("ROUTE_FREE").is_none();
+    let width = std::env::var("ROUTE_WIDTH").ok().map(|w| n(&w));
+    p.call("route_start", (n(points), n(refund), false, keep, width)).expect("start drogi");
+    let t = std::time::Instant::now();
+    let mut stage = String::new();
+    let plan = loop {
+        let r: worker::Route = serde_json::from_str(&p.call("route_step", 0.15).expect("krok")).expect("krok");
+        if let Some(x) = r.plan { break x }
+        if r.stage != stage { println!("{:>6.1} s  {} ({})", t.elapsed().as_secs_f64(), r.stage, r.total); stage = r.stage; }
+    };
+    println!("{:>6.1} s  gotowe, {} obliczeń", t.elapsed().as_secs_f64(), plan.count);
+    println!("DPS {:.0} -> {:.0}, życie {:.0} -> {:.0}, ES {:.0} -> {:.0}, EHP {:.0} -> {:.0}", plan.base.dps, plan.last.dps, plan.base.life, plan.last.life, plan.base.es, plan.last.es, plan.base.ehp, plan.last.ehp);
+    for g in &plan.removed { println!("  - {}", g.name) }
+    for x in &plan.steps { println!("  + {} ({} pkt) DPS {:.0}", x.name, x.ids.len(), x.after.dps) }
+    let a: worker::Snapshot = serde_json::from_str(&p.call("route_apply", (plan.removed(), plan.added())).expect("zastosowanie")).expect("zastosowanie");
+    println!("po zastosowaniu: DPS {:.0}, punkty {} -> {}", a.dps, s.points, a.points);
+    assert_eq!(a.points, s.points + plan.added().len() as i64 - plan.removed.len() as i64);
+    assert!(a.points <= s.points + n(points) && plan.removed.len() as i64 <= n(refund));
+    assert!(plan.added().iter().all(|i| a.alloc.contains(i)) && plan.removed().iter().all(|i| !a.alloc.contains(i)));
 }
 
 const FLASK: &str = "Item Class: Life Flasks\nRarity: Normal\nUltimate Life Flask\n--------\nItem Level: 80\n";

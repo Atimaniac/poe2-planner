@@ -190,7 +190,7 @@ pub struct View { pub center: Pos2, pub zoom: f32, pub hover: Option<usize>, pub
 impl Default for View {
     fn default() -> Self { View { center: Pos2::ZERO, zoom: 0.14, hover: None, selected: None, found: vec![], fit: None } }
 }
-pub struct Scene<'a> { pub tree: &'a Tree, pub art: &'a Art, pub alloc: &'a HashSet<usize>, pub class: &'a str, pub asc: &'a str }
+pub struct Scene<'a> { pub tree: &'a Tree, pub art: &'a Art, pub alloc: &'a HashSet<usize>, pub class: &'a str, pub asc: &'a str, pub plan: &'a HashSet<usize>, pub gone: &'a HashSet<usize> }
 
 impl View {
     pub fn all(&mut self) { self.fit = Some(Rect::from_center_size(Pos2::ZERO, vec2(25600.0, 25600.0))); }
@@ -205,6 +205,12 @@ impl View {
         let mut r = Rect::NOTHING;
         for &i in alloc { r.extend_with(t.nodes[i].pos) }
         if r.is_positive() { self.fit = Some(r.expand(700.0)); }
+    }
+    /// Pokaż podane węzły, z zapasem na okolicę.
+    pub fn show(&mut self, t: &Tree, nodes: &HashSet<usize>) {
+        let mut r = Rect::NOTHING;
+        for &i in nodes { r.extend_with(t.nodes[i].pos) }
+        if !nodes.is_empty() { self.fit = Some(Rect::from_center_size(r.center(), r.size().max(vec2(1800.0, 1800.0)) + vec2(900.0, 900.0))); }
     }
     pub fn go(&mut self, t: &Tree, i: usize) { self.center = t.nodes[i].pos; self.zoom = 0.32; self.selected = Some(i); self.fit = None; }
 }
@@ -271,7 +277,7 @@ impl Scene<'_> {
         p.rect_filled(rect, 0.0, Color32::from_rgb(8, 7, 6));
         let world = Rect::from_center_size(c, rect.size() / z).expand(260.0);
         let focus = v.hover.or(v.selected);
-        let trail: HashSet<usize> = focus.map(|f| self.path(f)).unwrap_or_default().into_iter().collect();
+        let trail: HashSet<usize> = focus.map(|f| self.path(f)).unwrap_or_default().into_iter().chain(self.plan.iter().copied()).collect();
 
         if let Some(a) = self.art.map.get("background") {
             let s = 256.0 * z.max(0.25);
@@ -391,6 +397,8 @@ impl Scene<'_> {
             p.circle_stroke(to(n.pos), half(n.kind) * z * 1.12 + 3.0, egui::Stroke::new(w, col));
         };
         for &i in v.found.iter().filter(|i| world.contains(self.tree.nodes[**i].pos)) { ring(i, Color32::from_rgb(111, 208, 255), 2.5) }
+        for &i in self.plan.iter().filter(|i| world.contains(self.tree.nodes[**i].pos)) { ring(i, Color32::from_rgb(140, 200, 255), 2.5) }
+        for &i in self.gone.iter().filter(|i| world.contains(self.tree.nodes[**i].pos)) { ring(i, Color32::from_rgb(255, 110, 84), 3.0) }
         if let Some(i) = focus { ring(i, Color32::WHITE, 1.5) }
         if z > 0.2 {
             for &i in shown.iter().filter(|&&i| matches!(self.tree.nodes[i].kind, Kind::Notable | Kind::Keystone)) {

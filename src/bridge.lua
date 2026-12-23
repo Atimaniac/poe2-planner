@@ -303,3 +303,5 @@ function P.gems(text)
 	return P.snapshot()
 end
 P.version = tostring(__mainObject__.versionNumber)
+-- Dla route.lua.
+return { calculator = calculator, brief = brief, clean = clean, take = take, refresh = refresh }

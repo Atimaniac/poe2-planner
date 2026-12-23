@@ -9,7 +9,7 @@ Darmowy planner buildów do Path of Exile 2 na Windows, w Rust (egui/eframe). In
 - Drzewko pasywne i ascendencje prosto z gry.
 - Wygląd możliwie jak w oryginale. Obecny wygląd okna jest zaakceptowany.
 
-## Stan: prototyp 0.1
+## Stan: prototyp 0.2
 
 Działa i było sprawdzone na Linuksie: silnik PoB2 bez okna, import i eksport kodu, DPS, wpływ modów, porównanie przedmiotu (sama logika), drzewko z grafikami GGG, dodawanie węzłów, ranking węzłów, zmiana klasy i ascendencji (logika).
 
@@ -17,12 +17,15 @@ Sprawdzone na Windows 11 z PoB2 0.27.0 (22.12.2026): kompilacja, wykrywanie PoB2
 
 Import: lista buildów zapisanych w PoB2, linki i kod. Sprawdzone na prawdziwych buildach z pobb.in, Maxroll i poe.ninja, także z klejnotami.
 
+Najlepsza droga na drzewku: sprawdzona na przykładowej postaci i 3 prawdziwych buildach. Wynik po zastosowaniu zgadza się z zapowiedzią do 1% (różnicę robią węzły atrybutów).
+
 **Nie było sprawdzone:** własna postać użytkownika, pobieranie buildu z pob.codes, poe2db.tw, Pastebin i Rentry, trzeci zestaw broni, przycisk "Wskaż folder PoB2".
 
 ## Pierwsze kroki na Windows
 
 1. `cargo build --release`. LuaJIT kompiluje się ze źródeł, więc potrzebne są narzędzia MSVC.
 2. Sprawdź, gdzie jest PoB2 i czy `engine::locate` rozpoznaje układ jego folderu.
+   Szukanie drogi bez okna: `cargo run -- --route "<folder PoB2>" <punkty> <do przeniesienia> [plik]`. `ROUTE_WIDTH=40` szuka szerzej: wynik nie powinien być wyraźnie lepszy niż zwykły.
    Import z linku bez okna: `cargo run -- --link <adres> [plik]`. Okno na oddzielnych danych: ustaw `LOCALAPPDATA` i `POE2_PLANNER_DOCS` (tylko debug).
    Instalator PoB2 zapisuje folder w rejestrze (`InstallLocation`, w cudzysłowie). U użytkownika to `D:\Path of Building Community (PoE2)`.
 3. `cargo run -- --test "<folder PoB2>"`: test silnika bez okna. Tylko wersja debug, bo release nie ma konsoli. Dla przykładowej postaci PoB2 0.27.0 dawało 8171 DPS.
@@ -33,6 +36,7 @@ Import: lista buildów zapisanych w PoB2, linki i kod. Sprawdzone na prawdziwych
 - `src/engine.rs`: LuaJIT (mlua) z kodem PoB2, dekodowanie kodów buildów.
 - `src/host.lua`: zastępuje funkcje okienkowe PoB2 i blokuje mu zapis plików. Tej blokady nie usuwaj: chroni buildy i ustawienia użytkownika w PoB2.
 - `src/bridge.lua`: tabela `P`, czyli polecenia dla silnika. Odpowiedzi w JSON.
+- `src/route.lua`: najlepsza droga na drzewku. Liczy wpływ węzłów i Notable razem z dojściem, potem trzyma kilka najlepszych dróg dla każdej liczby punktów. Działa porcjami (`route_step`), żeby okno odpowiadało. Nie obejmuje ascendencji ani punktów zestawów broni.
 - `src/worker.rs`: wątek silnika. Polecenia użytkownika mają pierwszeństwo, rankingi liczą się w wolnym czasie.
 - `src/tree.rs`: dane i grafiki drzewka oraz rysowanie.
 - `src/ui.rs`: okno.

@@ -1,7 +1,7 @@
 use crate::gear::{self, Look};
 use crate::import::{self, Build, Source};
 use crate::tree::{self, Art, Kind, RawAtlas, Scene, Tree, View};
-use crate::worker::{self, Compare, Event, ItemMods, Job, Near, NodeImpact, Snapshot};
+use crate::worker::{self, Compare, Event, ItemMods, Job, Near, NodeImpact, Plan, Route, Snapshot, Wish};
 use eframe::egui::{self, Align, Color32, CornerRadius, FontFamily, FontId, Frame, Layout, Margin, RichText, Stroke, Ui, vec2};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -29,6 +29,7 @@ pub struct App {
     engine: Engine, snap: Option<Snapshot>, base: Option<Snapshot>, alloc: HashSet<usize>, busy: bool,
     impact: HashMap<i64, NodeImpact>, wanted: Option<i64>, near: Vec<Near>, near_left: i64, near_fresh: bool, mods: HashMap<String, ItemMods>, slot: Option<String>,
     paste: String, compare: Option<Compare>, compare_raw: String, import: Option<String>, message: Option<(String, bool)>, query: String, original: String, pending: String, restore: Option<String>, look: Look,
+    wish: Wish, routing: Option<Route>, plan: Option<Plan>, plan_in: HashSet<usize>, plan_out: HashSet<usize>, route_error: Option<String>,
     builds: Vec<Build>, folder: Option<PathBuf>, source: Option<Source>, pending_source: Option<Source>, fresher: Option<Source>, checked: f64, fetch: u64, fetching: bool,
 }
 #[derive(PartialEq)]
@@ -191,11 +192,12 @@ impl App {
             jobs, events, loads, load_tx, dir, tab: Tab::Tree, tree: None, art: Art::default(), asked: HashSet::new(), view: View::default(), progress: None, load_error: None,
             engine, snap: None, base: None, alloc: HashSet::new(), busy: true, impact: HashMap::new(), wanted: None, near: vec![], near_left: 0, near_fresh: false, mods: HashMap::new(), slot: None,
             paste: String::new(), compare: None, compare_raw: String::new(), import: None, message: None, query: String::new(), original: String::new(), pending: String::new(), restore: None, look,
+            wish: Wish { points: 10, refund: 0, keystones: false, keep: true }, routing: None, plan: None, plan_in: HashSet::new(), plan_out: HashSet::new(), route_error: None,
             builds: vec![], folder: None, source: None, pending_source: None, fresher: None, checked: 0.0, fetch: 0, fetching: false,
         }
     }
     fn send(&mut self, j: Job) {
-        if !matches!(j, Job::Node(_) | Job::Export) { self.busy = true; self.message = None; }
+        if !matches!(j, Job::Node(_) | Job::Export | Job::Route(_) | Job::RouteStop) { self.busy = true; self.message = None; }
         let _ = self.jobs.send(j);
     }
     fn load(&mut self, code: String) { self.load_from(code, None) }
@@ -230,11 +232,17 @@ impl App {
     fn sync(&mut self) {
         if let (Some(t), Some(s)) = (&self.tree, &self.snap) { self.alloc = s.alloc.iter().filter_map(|i| t.by_id.get(i).copied()).collect(); }
     }
+    fn set_plan(&mut self, p: Option<Plan>) {
+        let find = |ids: Vec<i64>| ids.iter().filter_map(|i| self.tree.as_ref()?.by_id.get(i).copied()).collect::<HashSet<usize>>();
+        (self.plan_in, self.plan_out) = p.as_ref().map(|p| (find(p.added()), find(p.removed()))).unwrap_or_default();
+        self.plan = p; self.routing = None; self.route_error = None;
+    }
     fn take(&mut self, s: Snapshot, first: bool) {
         if first {
             self.base = Some(s.clone()); self.compare = None; self.slot = None; self.view.selected = None;
             if let Some(t) = &self.tree { self.view.start(t, &s.class) }
         }
+        self.set_plan(None);
         self.impact.clear(); self.wanted = None; self.near_fresh = true; self.near_left = 1; self.busy = false;
         let slots: HashSet<_> = s.items.iter().map(|i| i.slot.clone()).collect();
         self.mods.retain(|k, _| slots.contains(k));
@@ -287,6 +295,13 @@ impl App {
                 Event::Compare(c) => { self.busy = false; self.compare = Some(*c) }
                 Event::Near(n, left) => { if self.near_fresh { self.near.clear(); self.near_fresh = false } self.near.extend(n); self.near_left = left; self.near.sort_by(|a, b| gain(b).total_cmp(&gain(a))) }
                 Event::Mods(m) => { self.mods.insert(m.slot.clone(), m); }
+                // Wynik, który dotarł po „Przerwij”, pomijamy.
+                Event::Route(r) if self.routing.is_some() => match r.plan {
+                    Some(p) => { self.set_plan(Some(p)); if let Some(t) = &self.tree { let all = &self.plan_in | &self.plan_out; self.view.selected = None; self.view.show(t, &all) } }
+                    None => self.routing = Some(*r),
+                },
+                Event::Route(_) => {}
+                Event::RouteFailed(e) => { self.routing = None; self.route_error = Some(e) }
             }
         }
         // Portret klasy wczytujemy dopiero, gdy jest potrzebny.
@@ -361,7 +376,7 @@ impl App {
             let w = ui.available_width();
             ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("np. cast speed").desired_width(w).margin(Margin::symmetric(8, 7)));
             let q = self.query.trim().to_lowercase();
-            let scene = Scene { tree: t, art: &self.art, alloc: &self.alloc, class: &s.class, asc: &s.ascendancy };
+            let scene = Scene { tree: t, art: &self.art, alloc: &self.alloc, class: &s.class, asc: &s.ascendancy, plan: &self.plan_in, gone: &self.plan_out };
             self.view.found = if q.chars().count() < 2 { vec![] } else {
                 (0..t.nodes.len()).filter(|&i| scene.open(i) && { let (n, st, _) = scene.info(i); n.to_lowercase().contains(&q) || st.iter().any(|x| x.to_lowercase().contains(&q)) }).collect()
             };
@@ -436,7 +451,7 @@ impl App {
     fn center_tree(&mut self, ui: &mut Ui, s: &Snapshot) {
         let area = ui.available_rect_before_wrap();
         let Some(t) = &self.tree else { return };
-        let scene = Scene { tree: t, art: &self.art, alloc: &self.alloc, class: &s.class, asc: &s.ascendancy };
+        let scene = Scene { tree: t, art: &self.art, alloc: &self.alloc, class: &s.class, asc: &s.ascendancy, plan: &self.plan_in, gone: &self.plan_out };
         let mut click = scene.show(ui, &mut self.view);
         ui.painter().rect_stroke(area, 4.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
         egui::Area::new(egui::Id::unique("widok")).order(egui::Order::Middle).fixed_pos(area.right_top() + vec2(-10.0, 10.0)).pivot(egui::Align2::RIGHT_TOP).show(ui.ctx(), |ui| {
@@ -517,9 +532,72 @@ impl App {
         if self.mods.len() < s.items.len() && self.near_left > 0 { ui.horizontal(|ui| { ui.spinner(); note(ui, "Liczę kolejne przedmioty…") }); }
     }
 
+    fn route_panel(&mut self, ui: &mut Ui) {
+        head(ui, "Najlepsza droga");
+        if let Some(r) = &self.routing {
+            note(ui, if r.stage.is_empty() { "Zaczynam…".to_string() } else { format!("{}…", r.stage) });
+            ui.add(egui::ProgressBar::new((r.done as f32 / r.total.max(1) as f32).min(1.0)).desired_height(8.0).fill(GOLD));
+            if ui.button("Przerwij").clicked() { self.routing = None; self.send(Job::RouteStop) }
+            return;
+        }
+        if let Some(p) = self.plan.clone() { return self.route_result(ui, &p) }
+        note(ui, "Podaj, ile masz punktów. Planner poszuka drogi, która najbardziej podniesie DPS wybranej umiejętności.");
+        for (label, value, max) in [("Punkty do wydania", &mut self.wish.points, 30), ("Obecne do przeniesienia", &mut self.wish.refund, 10)] {
+            ui.horizontal(|ui| {
+                ui.label(label);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::DragValue::new(value).range(0..=max).speed(0.1)));
+            });
+        }
+        ui.checkbox(&mut self.wish.keep, "Nie obniżaj życia, ES i EHP");
+        ui.checkbox(&mut self.wish.keystones, "Uwzględnij Keystone").on_hover_text("Keystone zmienia zasady działania postaci, np. zabiera całe życie. Przeczytaj jego opis, zanim go weźmiesz.");
+        let ready = !self.busy && self.wish.points + self.wish.refund > 0;
+        if ui.add_enabled(ready, main_button("Znajdź drogę")).clicked() {
+            self.route_error = None;
+            self.routing = Some(Route::default());
+            self.send(Job::Route(self.wish));
+        }
+        if let Some(e) = &self.route_error { ui.label(RichText::new(e).color(DOWN)); }
+    }
+    fn route_result(&mut self, ui: &mut Ui, p: &Plan) {
+        let (mut go, mut apply, mut close) = (None, false, false);
+        let (new, old) = (p.added().len(), p.removed.len());
+        let d = change(p.last.dps, p.base.dps);
+        if p.steps.is_empty() {
+            note(ui, "Nie znalazłem drogi, która podnosi DPS przy tych ustawieniach. Dodaj punkty albo zmień warunki.");
+        } else {
+            card(ui, |ui| {
+                row(ui, "DPS", RichText::new(format!("{} ({})", number(p.last.dps), pct(d))).strong().color(tone(d)));
+                row(ui, "Nowe węzły", RichText::new(new.to_string()).strong());
+                if old > 0 { row(ui, "Oddane węzły", RichText::new(old.to_string()).strong()) }
+                for (l, a, b) in [("Życie", p.last.life, p.base.life), ("Energy Shield", p.last.es, p.base.es), ("EHP", p.last.ehp, p.base.ehp)] {
+                    if (a - b).abs() >= 1.0 { row(ui, l, RichText::new(format!("{}{}", if a > b { "+" } else { "" }, number(a - b))).color(tone(a - b))); }
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            if !p.steps.is_empty() && ui.add_enabled(!self.busy, main_button("Zastosuj")).clicked() { apply = true }
+            if ui.button("Zmień ustawienia").clicked() { close = true }
+        });
+        if old > 0 {
+            note(ui, "Najpierw oddaj (czerwone):");
+            for g in &p.removed { if pick(ui, false, &g.name, TEXT, "−1 pkt", DOWN, None).clicked() { go = Some(g.id) } }
+        }
+        if !p.steps.is_empty() { note(ui, "Bierz w tej kolejności (niebieskie). Kliknij, aby zobaczyć na drzewku.") }
+        let mut before = p.start.dps;
+        for (n, x) in p.steps.iter().enumerate() {
+            let g = change(x.after.dps, before);
+            before = x.after.dps;
+            if pick(ui, false, &format!("{}. {}", n + 1, x.name), TEXT, &pct(g), tone(g), Some(&format!("{} pkt, potem {} DPS", x.ids.len(), number(x.after.dps)))).clicked() { go = Some(x.id) }
+        }
+        if let (Some(id), Some(t)) = (go, &self.tree) && let Some(&i) = t.by_id.get(&id) { self.view.go(t, i) }
+        if apply { self.send(Job::RouteApply(p.removed(), p.added())) }
+        if close { self.set_plan(None) }
+    }
     fn right(&mut self, ui: &mut Ui) {
         if self.snap.is_none() { return }
         if self.tab == Tab::Tree {
+            self.route_panel(ui);
+            ui.add_space(14.0);
             head(ui, "Najlepsze węzły w pobliżu");
             note(ui, "Zysk DPS wybranej umiejętności, do 7 punktów od Twoich węzłów. Kolejność według zysku na punkt.");
             if self.near_left > 0 { ui.horizontal(|ui| { ui.spinner(); note(ui, "Przeliczam…") }); }

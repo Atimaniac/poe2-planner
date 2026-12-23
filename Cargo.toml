@@ -1,6 +1,6 @@
 [package]
 name = "poe2-planner"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Darmowy planner buildów do Path of Exile 2 na Windows"
 repository = "https://github.com/Atimaniac/poe2-planner"

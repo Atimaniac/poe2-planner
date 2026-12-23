@@ -8,7 +8,7 @@ Darmowy planner buildów do Path of Exile 2 na Windows. Pokazuje, ile DPS daje k
 
 > **English:** a free Path of Exile 2 build planner for Windows, written in Rust. It runs the Path of Building 2 engine in the background and shows how much DPS each item modifier and passive node is worth. The interface is in Polish; mod, skill and passive names stay in English.
 
-To wersja 0.1, czyli prototyp. Obliczenia pochodzą z silnika Path of Building 2, który musi być zainstalowany na komputerze.
+To wersja 0.2, czyli prototyp. Obliczenia pochodzą z silnika Path of Building 2, który musi być zainstalowany na komputerze.
 
 ## Co potrafi
 
@@ -17,6 +17,7 @@ To wersja 0.1, czyli prototyp. Obliczenia pochodzą z silnika Path of Building 2
 - **Porównanie przedmiotu.** Skopiuj przedmiot w grze (Ctrl+C), wklej w plannerze (Ctrl+V) i zobacz zmianę DPS, życia, Energy Shield i EHP. Jednym kliknięciem założysz go w plannerze.
 - **Drzewko pasywne i ascendencje.** Dane i grafiki z oficjalnego eksportu GGG. Najechanie na węzeł pokazuje jego wpływ, także razem z dojściem.
 - **Najlepsze węzły w pobliżu.** Ranking notable do 7 punktów od Twojej ścieżki, według zysku DPS na punkt.
+- **Najlepsza droga.** Podajesz liczbę punktów, a planner układa drogę, która najbardziej podnosi DPS, i podaje kolejność brania węzłów. Może też przenieść słabe punkty i pilnować życia, Energy Shield i EHP. To najlepsza znaleziona droga, bez gwarancji, że lepszej nie ma.
 - **Import i eksport.** Buildy zapisane w PoB2, linki i kody. Zmieniony build skopiujesz z powrotem do PoB2.
 
 ## Instalacja
@@ -75,6 +76,7 @@ cargo run -- --test "<folder PoB2>"
 |---|---|
 | `src/engine.rs`, `src/bridge.lua`, `src/host.lua` | PoB2 uruchomiony bez okna, tylko do odczytu |
 | `src/worker.rs` | obliczenia w osobnym wątku |
+| `src/route.lua` | szukanie najlepszej drogi na drzewku |
 | `src/tree.rs` | drzewko i grafiki z eksportu GGG |
 | `src/gear.rs` | ekwipunek i dymki przedmiotów |
 | `src/import.rs` | buildy z PoB2 i linki |

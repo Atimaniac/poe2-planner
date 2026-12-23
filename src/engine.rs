@@ -83,7 +83,9 @@ impl Pob {
         let wrapper = std::fs::read_to_string("HeadlessWrapper.lua").unwrap_or_else(|_| include_str!("wrapper.lua").into());
         let wrapper = wrapper.strip_prefix("#@").unwrap_or(&wrapper).to_string();
         lua.load(wrapper).set_name("@HeadlessWrapper.lua").exec().map_err(text)?;
-        lua.load(include_str!("bridge.lua")).set_name("bridge").exec().map_err(text)?;
+        let tools: Table = lua.load(include_str!("bridge.lua")).set_name("bridge").eval().map_err(text)?;
+        let route: Function = lua.load(include_str!("route.lua")).set_name("route").eval().map_err(text)?;
+        route.call::<()>((lua.globals().get::<Table>("P").map_err(text)?, tools)).map_err(text)?;
         Ok(Pob { lua })
     }
 
